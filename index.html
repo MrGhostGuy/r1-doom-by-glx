@@ -1259,7 +1259,8 @@ function fireWeapon(){
   if(P.weapon==='chaingun')P.spinV=Math.min(26,P.spinV+9);
   if(P.weapon==='shotgun')P.rackT=0.55;
   if(P.weapon==='shotgun'||P.weapon==='chaingun'||P.weapon==='pistol'){
-    G.casings.push({x:W/2+20,y:VIEW_H-74,vx:52+Math.random()*36,
+    G.casings.push({x:W/2+(P.weapon==='chaingun'?14:20),
+      y:P.weapon==='chaingun'?VIEW_H-48:VIEW_H-74,vx:52+Math.random()*36,
       vy:-88-Math.random()*40,rot:Math.random()*3,vr:9+Math.random()*8,
       life:.75,shell:P.weapon==='shotgun'});
     if(G.casings.length>14)G.casings.shift();}
@@ -2122,6 +2123,9 @@ function drawSprites(horizon,dirX,dirY,planeX,planeY){
   });
 }
 
+/* v3.2.1: chaingun + plasma view models scaled down ~38% (Jeff:
+   they covered too much of the screen). BFG stays massive. */
+const VM_SCALE={chaingun:0.62,plasma:0.62};
 function drawWeaponBody(horizon){
   /* First-person view models, drawn fresh for v3.2: barrel pointing
      away from the viewer with real foreshortening (receiver nearest
@@ -2129,8 +2133,11 @@ function drawWeaponBody(horizon){
      to screen center, two hands gripping each weapon. */
   const bobX=Math.sin(P.bob)*5*P.bobAmt,bobY=Math.abs(Math.cos(P.bob))*4*P.bobAmt;
   const cx=W/2+bobX,base=VIEW_H+7+bobY+P.recoil*1.7;
+  const vmS=VM_SCALE[P.weapon]||1;
   ctx.save();
-  ctx.translate(cx,base);ctx.rotate(P.recoil*0.0035);ctx.translate(-cx,-base);
+  ctx.translate(cx,base);ctx.rotate(P.recoil*0.0035);
+  if(vmS!==1)ctx.scale(vmS,vmS);
+  ctx.translate(-cx,-base);
   if(P.invis>0||P.cloakT>0)ctx.globalAlpha=P.cloakT>0?0.55:0.45;
   const skin=P.berserk?'#d88a68':'#bd8a64';
   const muz=equippedCos('muzzle');
@@ -2480,9 +2487,12 @@ let wpnCv=null,wpnCtx=null;
 function drawCasingsSmoke(){
   if(G.smokeT>0&&P.muzzle<=0&&P.weapon!=='fist'){
     const a=G.smokeT*0.5,rise=(0.5-G.smokeT)*46;
+    /* smoke rises from the actual muzzle (lower since v3.2.1 shrink) */
+    const muzY=P.weapon==='chaingun'?VIEW_H-82:
+      P.weapon==='plasma'?VIEW_H-80:VIEW_H-126;
     ctx.fillStyle=`rgba(190,185,180,${a*0.5})`;
-    blob(ctx,W/2+3,VIEW_H-126-rise,7+rise*0.22,5+rise*0.14,`rgba(190,185,180,${a*0.45})`);
-    blob(ctx,W/2-4,VIEW_H-118-rise*0.7,5+rise*0.16,4+rise*0.1,`rgba(170,165,160,${a*0.35})`);
+    blob(ctx,W/2+3,muzY-rise,7+rise*0.22,5+rise*0.14,`rgba(190,185,180,${a*0.45})`);
+    blob(ctx,W/2-4,muzY+8-rise*0.7,5+rise*0.16,4+rise*0.1,`rgba(170,165,160,${a*0.35})`);
   }
   G.casings.forEach(cs=>{
     ctx.save();ctx.translate(cs.x,cs.y);ctx.rotate(cs.rot);
@@ -3758,7 +3768,7 @@ function render(){
     }
     menuButton('OPTIONS',28,214,88,20,'settings',{size:10});
     menuButton('READ THIS!',124,214,88,20,'help',{size:10});
-    text('v3.2 · ITEMS & ARSENAL',5,11,7,'rgba(220,195,160,.85)','left');
+    text('v3.2.1 · ITEMS & ARSENAL',5,11,7,'rgba(220,195,160,.85)','left');
     drawHUD();
     return;
   }
@@ -4127,7 +4137,7 @@ window.__dm={
   daily:()=>save.daily,dailyLabel,
   lastRewards:()=>G.lastRewards||null,
   canvas:cv,
-  visual:{ss:SS,columns:VW,texSize:128},
+  visual:{ss:SS,columns:VW,texSize:128,vmScale:VM_SCALE},
   fxCounts:()=>({booms:G.booms.length,casings:G.casings.length,
     floorBlood:G.floorBlood.length,particles:G.particles.length})
 };
